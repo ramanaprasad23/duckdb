@@ -27,6 +27,11 @@ runs:
          fi
          echo "key=duckdb-${release_line}-${CACHE_KEY}" >> "$GITHUB_OUTPUT"
 
+     - name: Install unzip on Windows
+       if: ${{ runner.os == 'Windows' && github.workflow != 'NightlyTests' }}
+       shell: pwsh
+       run: choco install unzip --yes --no-progress
+
      - name: Setup Ccache
        if: ${{ github.workflow != 'NightlyTests' }}
        uses: hendrikmuhs/ccache-action@v1.2.22
