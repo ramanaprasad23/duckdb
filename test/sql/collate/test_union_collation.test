@@ -1,0 +1,226 @@
+# name: test/sql/collate/test_union_collation.test
+# description: Collations apply to UNION members without changing tag or NULL ordering
+# group: [collate]
+
+statement ok
+CREATE TABLE intervals AS SELECT * FROM (VALUES
+    (union_value(i := INTERVAL '40 days')),
+    (union_value(i := INTERVAL '1 month'))) t(v)
+
+query I
+SELECT list(v ORDER BY v) FROM intervals
+----
+[1 month, 40 days]
+
+query II
+SELECT min(v), max(v) FROM intervals
+----
+1 month	40 days
+
+query II
+SELECT min(v, 2), max(v, 2) FROM intervals
+----
+[1 month, 40 days]	[40 days, 1 month]
+
+query I
+SELECT list(v ORDER BY v DESC) FROM intervals
+----
+[40 days, 1 month]
+
+query I
+SELECT arg_max(v, v) FROM intervals
+----
+40 days
+
+statement ok
+CREATE TABLE times AS SELECT * FROM (VALUES
+    (union_value(t := '12:00:00+02'::TIMETZ)),
+    (union_value(t := '11:00:00+00'::TIMETZ))) t(v)
+
+query I
+SELECT list(v ORDER BY v) FROM times
+----
+['12:00:00+02', '11:00:00+00']
+
+query II
+SELECT min(v), max(v) FROM times
+----
+12:00:00+02	11:00:00+00
+
+query I
+SELECT r.v FROM (SELECT union_value(t := '10:30:00+00'::TIMETZ) AS v) l
+ASOF JOIN times r ON l.v >= r.v
+----
+12:00:00+02
+
+statement ok
+CREATE TABLE probes AS SELECT union_value(i := INTERVAL '35 days') AS v
+
+query I
+SELECT r.v FROM probes l ASOF JOIN intervals r ON l.v >= r.v
+----
+1 month
+
+# Declaration order takes priority over the member values, including a member named tag.
+statement ok
+CREATE TABLE tagged(id INTEGER, v UNION(z INTERVAL, tag INTEGER))
+
+statement ok
+INSERT INTO tagged VALUES (1, union_value(z := INTERVAL '40 days')),
+    (2, union_value(z := INTERVAL '1 month')), (3, union_value(tag := -100)),
+    (4, union_value(z := NULL)), (5, NULL), (6, union_value(tag := NULL))
+
+query I
+SELECT id FROM tagged ORDER BY v NULLS LAST
+----
+2
+1
+4
+3
+6
+5
+
+query I
+SELECT id FROM tagged ORDER BY v DESC NULLS FIRST
+----
+5
+6
+3
+4
+1
+2
+
+query II
+SELECT v IS NULL, union_tag(v) FROM tagged WHERE id IN (4, 5) ORDER BY id
+----
+false	z
+true	NULL
+
+query I
+SELECT list({'v': v} ORDER BY {'v': v}) FROM intervals
+----
+[{'v': 1 month}, {'v': 40 days}]
+
+query I
+SELECT list([v] ORDER BY [v]) FROM intervals
+----
+[[1 month], [40 days]]
+
+query I
+SELECT list(v ORDER BY v) FROM (VALUES
+    (union_value(s := {'i': INTERVAL '40 days'})),
+    (union_value(s := {'i': INTERVAL '1 month'}))) t(v)
+----
+[{'i': 1 month}, {'i': 40 days}]
+
+query I
+SELECT list(v ORDER BY v) FROM (VALUES
+    (union_value(l := [INTERVAL '40 days'])),
+    (union_value(l := [INTERVAL '1 month']))) t(v)
+----
+[[1 month], [40 days]]
+
+# Explicit string collations apply to comparisons, grouping and ordering.
+statement ok
+CREATE TABLE strings AS SELECT id, union_value(s := s COLLATE NOCASE) AS v
+FROM (VALUES (1, 'B'), (2, 'a'), (3, 'b')) t(id, s)
+
+query I
+SELECT id FROM strings ORDER BY v, id
+----
+2
+1
+3
+
+query I
+SELECT l.v = r.v FROM strings l, strings r WHERE l.id = 1 AND r.id = 3
+----
+true
+
+query I
+SELECT count(*) FROM (SELECT DISTINCT v FROM strings)
+----
+2
+
+query I
+SELECT count(*) FROM strings GROUP BY v ORDER BY count(*)
+----
+1
+2
+
+query I
+SELECT count(*) FROM strings l JOIN strings r ON l.v = r.v
+----
+5
+
+query I
+SELECT union_value(s := 'e' COLLATE NOACCENT) = union_value(s := 'é')
+----
+true
+
+# An active NULL member keeps SQL NULL comparison semantics.
+query III
+SELECT union_value(s := NULL::VARCHAR COLLATE NOCASE) = union_value(s := NULL::VARCHAR),
+       union_value(s := 'x' COLLATE NOCASE) = union_value(s := NULL::VARCHAR),
+       union_value(s := NULL::VARCHAR COLLATE NOCASE) IS NOT DISTINCT FROM union_value(s := NULL::VARCHAR)
+----
+NULL	NULL	true
+
+query I
+SELECT NULL::UNION(s VARCHAR('nocase')) IS DISTINCT FROM union_value(s := NULL::VARCHAR)
+----
+true
+
+query I
+SELECT union_value(s := union_value(i := INTERVAL '1 month')) <
+       union_value(s := union_value(i := INTERVAL '40 days'))
+----
+true
+
+query I
+SELECT [union_value(i := INTERVAL '1 month')]::UNION(i INTERVAL)[1] <
+       [union_value(i := INTERVAL '40 days')]::UNION(i INTERVAL)[1]
+----
+true
+
+statement ok
+CREATE SEQUENCE union_collate_sequence
+
+query I
+SELECT union_value(s := nextval('union_collate_sequence')::VARCHAR COLLATE NOCASE) = union_value(s := '1')
+----
+true
+
+query I
+SELECT currval('union_collate_sequence')
+----
+1
+
+query I
+SELECT union_value(s := 'b') = union_value(s := 'B')
+----
+false
+
+# Unions without collated members retain their existing ordering.
+query I
+SELECT list(v ORDER BY v) FROM (VALUES
+    (union_value(b := 1)::UNION(a INTEGER, b INTEGER)),
+    (union_value(a := 5)::UNION(a INTEGER, b INTEGER))) t(v)
+----
+[5, 1]
+
+statement ok
+SET default_collation='nocase'
+
+query I
+SELECT union_value(s := 'b') = union_value(s := 'B')
+----
+true
+
+query I
+SELECT list(v ORDER BY v) FROM (VALUES (union_value(s := 'B')), (union_value(s := 'a'))) t(v)
+----
+[a, B]
+
+statement ok
+RESET default_collation
