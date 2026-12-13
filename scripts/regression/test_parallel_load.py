@@ -176,7 +176,11 @@ class TestParallelLoadNative(unittest.TestCase):
                 self.end_headers()
                 self.wfile.write(data[start : end + 1])
 
-        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        class Server(ThreadingHTTPServer):
+            # Queue the full import burst while the handlers wait at the barrier.
+            request_queue_size = max(ThreadingHTTPServer.request_queue_size, required_imports)
+
+        server = Server(("127.0.0.1", 0), Handler)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
