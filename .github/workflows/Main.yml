@@ -18,6 +18,10 @@ on:
       run_all:
         type: boolean
         default: true
+      ci_jobs:
+        description: 'Optional jobs to run, including dependencies (space-separated); empty uses normal selection'
+        type: string
+        default: ''
       extension_exclude_archs:
         description: 'Extra extension archs to skip, separated by ";" (e.g. windows_amd64)'
         type: string
@@ -195,7 +199,11 @@ jobs:
         env:
           CHANGED_KEYS: ${{ steps.changed.outputs.changed_keys }}
           INPUT_EXCLUDE_ARCHS: ${{ github.event_name == 'workflow_dispatch' && inputs.extension_exclude_archs || '' }}
+          INPUT_CI_JOBS: ${{ github.event_name == 'workflow_dispatch' && inputs.ci_jobs || '' }}
         run: |
+          if [[ -n "$INPUT_CI_JOBS" ]]; then
+            export OVERRIDE_JOBS="$INPUT_CI_JOBS"
+          fi
           skip_tests="${{ github.event_name == 'workflow_dispatch' && github.event.inputs.skip_tests || 'false' }}"
           python3 scripts/ci/job_stages.py \
             --event "${{ github.event_name }}" \
