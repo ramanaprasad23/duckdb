@@ -438,9 +438,14 @@ jobs:
     name: Check patches
     if: >-
       ${{
-        (github.event_name == 'pull_request' || github.event_name == 'merge_group') &&
         contains(fromJson(needs.prepare.outputs.enabled_jobs), 'check-patches') &&
-        needs.prepare.outputs.extensions_changed == 'true'
+        (
+          github.event_name == 'workflow_dispatch' ||
+          (
+            (github.event_name == 'pull_request' || github.event_name == 'merge_group') &&
+            needs.prepare.outputs.extensions_changed == 'true'
+          )
+        )
       }}
     needs: prepare
     runs-on: ${{ needs.prepare.outputs.runner_linux_slim }}
@@ -450,15 +455,24 @@ jobs:
         uses: duckdb/duckdb-ci/.github/actions/checkout@main
         with:
           runner_provider: ${{ needs.prepare.outputs.runner_provider }}
-          fetch_depth: 1
+          fetch_depth: ${{ github.event_name == 'workflow_dispatch' && '0' || '1' }}
           ref: ${{ needs.prepare.outputs.duckdb_commit }}
 
       - name: Check extension patches
         shell: bash
         env:
           CHANGED_EXTENSION_FILES: ${{ needs.prepare.outputs.changed_extension_files }}
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          printf '%s\n' "$CHANGED_EXTENSION_FILES" > "$RUNNER_TEMP/changed-extension-files.txt"
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            git fetch origin "$BASE_BRANCH"
+            base_ref="$(git merge-base HEAD FETCH_HEAD)"
+            git diff --name-only "$base_ref" HEAD -- .github/config .github/patches/extensions \
+              > "$RUNNER_TEMP/changed-extension-files.txt"
+          else
+            printf '%s\n' "$CHANGED_EXTENSION_FILES" > "$RUNNER_TEMP/changed-extension-files.txt"
+          fi
           python3 scripts/ci/check_extension_patches.py \
             --changed-files "$RUNNER_TEMP/changed-extension-files.txt"
 
