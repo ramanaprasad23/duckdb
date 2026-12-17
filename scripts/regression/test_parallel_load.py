@@ -297,16 +297,19 @@ class TestParallelLoadNative(unittest.TestCase):
         return completed, self.root / "duckdb_benchmark_data/fixture.duckdb"
 
     def check_parallel_load(self, benchmark_runner, threads=2):
-        with self.parquet_server(threads if benchmark_runner else 21) as (url, seen, concurrent, diagnostics):
+        import_count = 21
+        required_imports = threads if benchmark_runner else import_count
+        with self.parquet_server(required_imports) as (url, seen, concurrent, diagnostics):
             load = self.root / "load.sql"
             load.write_text(
                 "\n".join(
                     f"-- independent import {index}\nCREATE TABLE imported.t{index} AS\n"
                     f"SELECT *, 'literal;semicolon' AS text FROM read_parquet('{url}/{index}.parquet');"
-                    for index in range(21)
+                    for index in range(import_count)
                 )
             )
-            schema = "CREATE SCHEMA imported;"
+            # Each import waiting at the HTTP barrier must be able to acquire a client.
+            schema = f"SET http_client_pool_capacity = {required_imports}; CREATE SCHEMA imported;"
             if benchmark_runner:
                 completed, db = self.benchmark_load(schema, load, threads=threads)
                 self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
@@ -339,8 +342,8 @@ class TestParallelLoadNative(unittest.TestCase):
                     )
                 self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr + diagnostics())
             self.assertTrue(concurrent.is_set(), diagnostics())
-            self.assertEqual(len(seen), 21, diagnostics())
-            tables = " UNION ALL ".join(f"SELECT * FROM imported.t{index}" for index in range(21))
+            self.assertEqual(len(seen), import_count, diagnostics())
+            tables = " UNION ALL ".join(f"SELECT * FROM imported.t{index}" for index in range(import_count))
             result = run_sql(
                 self.cli,
                 str(db),
