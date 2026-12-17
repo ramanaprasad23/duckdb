@@ -4,6 +4,8 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 import ctypes
+import faulthandler
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -171,7 +173,14 @@ def main():
     parser.add_argument("--load", type=Path, required=True)
     parser.add_argument("--extension", action="append", default=[])
     args = parser.parse_args()
-    load(args.shell, args.database, sys.stdin.read(), args.load.read_text(encoding="utf-8"), args.extension)
+    diagnostic_timeout = float(os.environ.get("DUCKDB_PARALLEL_LOAD_TRACEBACK_TIMEOUT", "0"))
+    if diagnostic_timeout > 0:
+        faulthandler.dump_traceback_later(diagnostic_timeout)
+    try:
+        load(args.shell, args.database, sys.stdin.read(), args.load.read_text(encoding="utf-8"), args.extension)
+    finally:
+        if diagnostic_timeout > 0:
+            faulthandler.cancel_dump_traceback_later()
 
 
 if __name__ == "__main__":

@@ -3,8 +3,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest.mock import patch
 
@@ -14,6 +16,58 @@ from scripts.regression.sql_benchmarks import SQLBenchmark, run_sql, sql_string
 
 
 class TestParallelLoadRouting(unittest.TestCase):
+    def test_native_timeout_reports_http_state_and_child_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            native = TestParallelLoadNative()
+            native.root = Path(directory)
+            native.cli = "duckdb"
+
+            @contextmanager
+            def server(required_imports):
+                yield "http://127.0.0.1:1", set(), threading.Event(), lambda: "imports seen: 7/21"
+
+            error = subprocess.TimeoutExpired("parallel_load.py", 40, output=b"child stdout", stderr=b"worker stack")
+            with (
+                patch.object(native, "parquet_server", server),
+                patch.object(SQLBenchmark, "initialize", side_effect=error) as initialize,
+                self.assertRaises(AssertionError) as raised,
+            ):
+                native.check_parallel_load(False)
+            for detail in ("40s", "imports seen: 7/21", "child stdout", "worker stack"):
+                self.assertIn(detail, str(raised.exception))
+            self.assertEqual(initialize.call_args.kwargs["timeout"], 40)
+            self.assertEqual(initialize.call_args.kwargs["env"]["DUCKDB_PARALLEL_LOAD_TRACEBACK_TIMEOUT"], "30")
+
+    def test_blocked_loader_emits_traceback(self):
+        with tempfile.TemporaryDirectory() as directory:
+            load = Path(directory) / "load.sql"
+            load.write_text("SELECT 1;")
+            command = [
+                sys.executable,
+                "-c",
+                "import sys, threading; from scripts.regression import parallel_load; "
+                "parallel_load.load = lambda *args: threading.Event().wait(); "
+                "sys.argv = ['parallel_load', *sys.argv[1:]]; parallel_load.main()",
+                "--shell",
+                "duckdb",
+                "--database",
+                ":memory:",
+                "--load",
+                str(load),
+            ]
+            with self.assertRaises(subprocess.TimeoutExpired) as raised:
+                subprocess.run(
+                    command,
+                    input="",
+                    text=True,
+                    capture_output=True,
+                    timeout=3,
+                    env={**os.environ, "DUCKDB_PARALLEL_LOAD_TRACEBACK_TIMEOUT": "0.1"},
+                )
+            self.assertIn(b"Timeout", raised.exception.stderr)
+            self.assertIn(b"parallel_load.py", raised.exception.stderr)
+            self.assertIn(b"in wait", raised.exception.stderr)
+
     def test_parallel_initialization_and_standalone_cli_fallback(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -135,13 +189,24 @@ class TestParallelLoadNative(unittest.TestCase):
         )
         data = parquet.read_bytes()
         seen, lock, concurrent = set(), threading.Lock(), threading.Event()
+        requests = []
+        started = time.monotonic()
 
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, *args):
                 pass
 
+            def send_response(self, code, message=None):
+                with lock:
+                    requests.append(f"{time.monotonic() - started:.3f}s {self.command} {self.path}: {code}")
+                super().send_response(code, message)
+
             def wait_for_other_import(self):
                 with lock:
+                    requests.append(
+                        f"{time.monotonic() - started:.3f}s {self.command} {self.path} "
+                        f"Range={self.headers.get('Range')}"
+                    )
                     seen.add(self.path)
                     if len(seen) >= required_imports:
                         concurrent.set()
@@ -183,8 +248,16 @@ class TestParallelLoadNative(unittest.TestCase):
         server = Server(("127.0.0.1", 0), Handler)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
+
+        def diagnostics():
+            with lock:
+                return (
+                    f"HTTP overlap reached: {concurrent.is_set()}; imports seen: {len(seen)}/{required_imports}\n"
+                    + "\n".join(requests)
+                )
+
         try:
-            yield f"http://127.0.0.1:{server.server_port}", seen, concurrent
+            yield f"http://127.0.0.1:{server.server_port}", seen, concurrent, diagnostics
         finally:
             server.shutdown()
             server.server_close()
@@ -224,7 +297,7 @@ class TestParallelLoadNative(unittest.TestCase):
         return completed, self.root / "duckdb_benchmark_data/fixture.duckdb"
 
     def check_parallel_load(self, benchmark_runner, threads=2):
-        with self.parquet_server(threads if benchmark_runner else 21) as (url, seen, concurrent):
+        with self.parquet_server(threads if benchmark_runner else 21) as (url, seen, concurrent, diagnostics):
             load = self.root / "load.sql"
             load.write_text(
                 "\n".join(
@@ -245,10 +318,28 @@ class TestParallelLoadNative(unittest.TestCase):
                     init_sql=schema,
                     parallel_load_file=load,
                 )
-                completed = workload.initialize(self.cli, str(db), capture_output=True, timeout=40)
-                self.assertEqual(completed.returncode, 0, completed.stderr)
-            self.assertTrue(concurrent.is_set())
-            self.assertEqual(len(seen), 21)
+                try:
+                    completed = workload.initialize(
+                        self.cli,
+                        str(db),
+                        capture_output=True,
+                        timeout=40,
+                        env={**os.environ, "DUCKDB_PARALLEL_LOAD_TRACEBACK_TIMEOUT": "30"},
+                    )
+                except subprocess.TimeoutExpired as error:
+                    stdout = error.stdout or b""
+                    stderr = error.stderr or b""
+                    if isinstance(stdout, bytes):
+                        stdout = stdout.decode(errors="replace")
+                    if isinstance(stderr, bytes):
+                        stderr = stderr.decode(errors="replace")
+                    self.fail(
+                        f"Parallel load timed out after {error.timeout}s\n{diagnostics()}\n"
+                        f"stdout:\n{stdout}\nstderr:\n{stderr}"
+                    )
+                self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr + diagnostics())
+            self.assertTrue(concurrent.is_set(), diagnostics())
+            self.assertEqual(len(seen), 21, diagnostics())
             tables = " UNION ALL ".join(f"SELECT * FROM imported.t{index}" for index in range(21))
             result = run_sql(
                 self.cli,
