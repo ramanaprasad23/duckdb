@@ -11,6 +11,10 @@ on:
       build_current_release:
         default: false
         type: boolean
+      current_release_artifact:
+        description: 'Current non-LTO Linux amd64 release artifact'
+        default: linux-release-build.tar.gz
+        type: string
       images:
         required: true
         type: string
@@ -41,6 +45,7 @@ env:
   GIT_REF: ${{ inputs.duckdb_commit != '' && inputs.duckdb_commit || github.sha }}
   BASE_BRANCH: ${{ github.base_ref || (endsWith(github.ref_name, '_feature') && 'feature' || 'main') }}
   BASE_HASH: ${{ inputs.base_hash }}
+  CURRENT_RELEASE_ARTIFACT: ${{ inputs.current_release_artifact }}
 
 jobs:
   linux-base:
@@ -73,14 +78,14 @@ jobs:
           DISABLE_SANITIZER: 1
         with:
           build: python3 scripts/ci/retry.py -- make release
-          bundle: make release-artifact RELEASE_ARTIFACT_TARBALL=build/linux-release-build.tar.gz
+          bundle: make release-artifact RELEASE_ARTIFACT_TARBALL="build/$CURRENT_RELEASE_ARTIFACT"
           vcpkg-commit: cd61e1e26a038e82d6550a3ebbe0fbbfe7da78e3 # Release 2026.06.24
           save-cache: ${{ inputs.save_cache }}
 
       - uses: actions/upload-artifact@v7
         if: ${{ inputs.build_current_release }}
         with:
-          path: build/linux-release-build.tar.gz
+          path: build/${{ inputs.current_release_artifact }}
           if-no-files-found: error
           archive: false
 
@@ -116,7 +121,9 @@ jobs:
         env:
           BUILD_BENCHMARK: 1
           BUILD_JEMALLOC: 1
-          CORE_EXTENSIONS: "icu;tpch;tpcds;fts;json;inet;parquet;autocomplete;httpfs"
+          EXTENSION_CONFIGS: '${{ github.workspace }}/.github/config/linux_release_extensions.cmake'
+          DUCKDB_CAPABILITIES: 'httplib loadable_extensions'
+          FORCE_WARN_UNUSED: 1
           DISABLE_SANITIZER: 1
         with:
           build: python3 scripts/ci/retry.py -- make release
@@ -156,13 +163,13 @@ jobs:
       - name: Download current release artifact
         uses: actions/download-artifact@v8
         with:
-          name: linux-release-build.tar.gz
+          name: ${{ inputs.current_release_artifact }}
           path: build/current
 
       - name: Extract current release artifact
         run: |
           rm -rf build/current/release
-          tar -xzf build/current/linux-release-build.tar.gz -C build/current
+          tar -xzf "build/current/$CURRENT_RELEASE_ARTIFACT" -C build/current
 
       - name: Download base artifact
         uses: actions/download-artifact@v8
@@ -225,13 +232,13 @@ jobs:
       - name: Download current release artifact
         uses: actions/download-artifact@v8
         with:
-          name: linux-release-build.tar.gz
+          name: ${{ inputs.current_release_artifact }}
           path: build/current
 
       - name: Extract current release artifact
         run: |
           rm -rf build/current/release
-          tar -xzf build/current/linux-release-build.tar.gz -C build/current
+          tar -xzf "build/current/$CURRENT_RELEASE_ARTIFACT" -C build/current
 
       - name: Download base artifact
         uses: actions/download-artifact@v8
@@ -273,13 +280,13 @@ jobs:
       - name: Download current release artifact
         uses: actions/download-artifact@v8
         with:
-          name: linux-release-build.tar.gz
+          name: ${{ inputs.current_release_artifact }}
           path: build/current
 
       - name: Extract current release artifact
         run: |
           rm -rf build/current/release
-          tar -xzf build/current/linux-release-build.tar.gz -C build/current
+          tar -xzf "build/current/$CURRENT_RELEASE_ARTIFACT" -C build/current
 
       - name: Download base artifact
         uses: actions/download-artifact@v8

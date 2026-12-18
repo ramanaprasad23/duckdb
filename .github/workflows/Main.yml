@@ -397,6 +397,7 @@ jobs:
       duckdb_commit: ${{ needs.prepare.outputs.duckdb_commit }}
       duckdb_version: ${{ needs.prepare.outputs.duckdb_version }}
       build_current_release: false
+      current_release_artifact: ${{ github.event_name == 'workflow_dispatch' && 'linux-release-compat-build.tar.gz' || 'linux-release-build.tar.gz' }}
       run_slow_tests: ${{ needs.prepare.outputs.run_slow_tests == 'true' }}
       runners: ${{ needs.prepare.outputs.runners }}
       runner_provider: ${{ needs.prepare.outputs.runner_provider }}
