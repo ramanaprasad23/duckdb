@@ -474,7 +474,7 @@ void QueryProfiler::RenderProfilingNodeTree(TreeRenderer &renderer, BaseTreeRend
 }
 
 OperatorProfiler::OperatorProfiler(ClientContext &context) : context(context) {
-	enabled = QueryProfiler::Get(context).IsEnabled();
+	enabled = QueryProfiler::Get(context).IsRunning();
 }
 
 void OperatorProfiler::StartOperator(optional_ptr<const PhysicalOperator> phys_op) {

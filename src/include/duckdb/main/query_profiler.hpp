@@ -86,6 +86,10 @@ public:
 
 public:
 	DUCKDB_API bool IsEnabled() const;
+	//! Whether this query is being profiled; safe to read from execution tasks.
+	bool IsRunning() const {
+		return running.load();
+	}
 	//! Create the TreeRenderer for the given profiler format name (e.g. "json", "query_tree"). Returns nullptr for the
 	//! "no_output" format, and throws if the format name is not recognized.
 	DUCKDB_API unique_ptr<TreeRenderer> CreateProfiler(const string &name) const;
