@@ -3,7 +3,6 @@
 #include "duckdb/planner/expression/bound_function_expression.hpp"
 #include "duckdb/planner/expression/bound_case_expression.hpp"
 #include "duckdb/planner/expression/bound_cast_expression.hpp"
-#include "duckdb/planner/expression/bound_comparison_expression.hpp"
 #include "duckdb/planner/expression/bound_constant_expression.hpp"
 #include "duckdb/planner/expression/bound_lambda_expression.hpp"
 #include "duckdb/planner/expression/bound_operator_expression.hpp"
@@ -330,9 +329,11 @@ static bool PushUnionCollation(ClientContext &context, unique_ptr<Expression> &s
 	auto result = make_uniq<BoundCaseExpression>(result_type);
 	for (idx_t i = 0; i < member_count; i++) {
 		BoundCaseCheck check;
+		vector<unique_ptr<Expression>> comparison;
+		comparison.push_back(tag->Copy());
+		comparison.push_back(make_uniq<BoundConstantExpression>(Value::ENUM(i, tag->GetReturnType())));
 		check.when_expr =
-		    BoundComparisonExpression::Create(ExpressionType::COMPARE_EQUAL, tag->Copy(),
-		                                      make_uniq<BoundConstantExpression>(Value::ENUM(i, tag->GetReturnType())));
+		    function_binder.BindScalarFunction(Identifier::DefaultSchema(), "=", std::move(comparison), true);
 		check.then_expr = BoundCastExpression::AddCastToType(context, std::move(fields[i]), result_type);
 		result->CaseChecksMutable().push_back(std::move(check));
 	}
