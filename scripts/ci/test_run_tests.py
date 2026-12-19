@@ -3102,6 +3102,16 @@ assertions: 359 | 358 passed | 1 failed
             ],
         )
 
+    def test_raw_output_preserves_thread_sanitizer_access_stacks(self):
+        warning = "WARNING: ThreadSanitizer: data race"
+        stack = ["Read of size 1", "Previous write of size 1"]
+        tail = ["frame"] * run_tests.RAW_OUTPUT_TAIL_LINE_COUNT
+        stderr = "\n".join([warning, *stack, *tail])
+        lines = run_tests.render_raw_output_tail("omitted\n" + "\n".join(tail), stderr)
+        self.assertNotIn("omitted", lines)
+        self.assertEqual(lines[-len(tail) - 3 :], [warning, *stack, *tail])
+        self.assertNotIn("omitted", run_tests.render_raw_output_tail("", "omitted\n" + "\n".join(tail)))
+
     def test_unparsable_batch_failure_dumps_raw_output(self):
         # when we cannot extract a useful failure description, the raw unittest output should be dumped
         # so that CI logs contain everything needed to diagnose the failure

@@ -1530,7 +1530,10 @@ def render_raw_output_tail(stdout: str, stderr: str):
         if not stream_lines:
             lines.extend(["", f"--- raw unittest {stream_name}: empty ---"])
             continue
-        tail = stream_lines[-RAW_OUTPUT_TAIL_LINE_COUNT:]
+        if stream_name == "stderr" and "WARNING: ThreadSanitizer: data race" in output:
+            tail = stream_lines
+        else:
+            tail = stream_lines[-RAW_OUTPUT_TAIL_LINE_COUNT:]
         header = f"--- raw unittest {stream_name}"
         if len(tail) < len(stream_lines):
             header += f" (last {len(tail)} of {len(stream_lines)} lines)"
