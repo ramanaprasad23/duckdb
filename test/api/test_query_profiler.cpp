@@ -62,7 +62,7 @@ TEST_CASE("Test query profiler, no query in the profiling output.", "[api]") {
 	REQUIRE(query_not_found_in_output);
 }
 
-TEST_CASE("Operator profiler construction can overlap profiling setting changes", "[api][profiling]") {
+TEST_CASE("Profiling state can be read while profiling settings change", "[api][profiling]") {
 	DuckDB db(nullptr);
 	Connection con(db);
 	auto &config = ClientConfig::GetConfig(*con.context);
@@ -76,6 +76,7 @@ TEST_CASE("Operator profiler construction can overlap profiling setting changes"
 		}
 		for (idx_t i = 0; i < 10000; i++) {
 			OperatorProfiler profiler(*con.context);
+			(void)QueryProfiler::Get(*con.context).IsEnabled();
 			constructed++;
 		}
 	});
@@ -86,6 +87,12 @@ TEST_CASE("Operator profiler construction can overlap profiling setting changes"
 	}
 	worker.join();
 	CHECK(constructed == 10000);
+	CHECK_FALSE(QueryProfiler::Get(*con.context).IsEnabled());
+	auto snapshot = config;
+	con.EnableProfiling();
+	CHECK_FALSE(snapshot.enable_profiler);
+	config = snapshot;
+	CHECK_FALSE(QueryProfiler::Get(*con.context).IsEnabled());
 }
 
 TEST_CASE("Disabling profiling resets the active query profiler", "[api]") {

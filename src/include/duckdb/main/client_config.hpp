@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "duckdb/common/atomic.hpp"
 #include "duckdb/common/case_insensitive_map.hpp"
 #include "duckdb/common/common.hpp"
 #include "duckdb/common/identifier.hpp"
@@ -41,7 +42,25 @@ typedef std::function<unique_ptr<PhysicalOperator>(ClientContext &context, Prepa
 
 struct ClientConfig {
 	//! If the query profiler is enabled or not.
-	bool enable_profiler = false;
+	//! Execution tasks can change this flag while the profiler reads it. Session copies take a snapshot.
+	struct ProfilingFlag {
+		ProfilingFlag() = default;
+		ProfilingFlag(const ProfilingFlag &other) : enabled(other.enabled.load()) {
+		}
+		ProfilingFlag &operator=(const ProfilingFlag &other) {
+			return *this = other.enabled.load();
+		}
+		ProfilingFlag &operator=(bool value) {
+			enabled.store(value);
+			return *this;
+		}
+		operator bool() const {
+			return enabled.load();
+		}
+
+	private:
+		atomic<bool> enabled {false};
+	} enable_profiler;
 	//! The format to print query profiling information in (default: query_tree), if enabled.
 	//! This is the profiler format name passed to QueryProfiler::CreateProfiler.
 	string profiler_print_format = "query_tree";
