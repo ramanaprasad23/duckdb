@@ -1574,17 +1574,17 @@ jobs:
             exit 1
           fi
 
-          failed_or_cancelled=$(
+          unsuccessful_jobs=$(
             jq -r '
               to_entries[]
-              | select(.value.result == "failure" or .value.result == "cancelled")
+              | select(.value.result != "success" and .value.result != "skipped")
               | "\(.key): \(.value.result)"
             ' <<<"$NEEDS_JSON"
           )
 
-          if [[ -n "$failed_or_cancelled" ]]; then
-            echo "One or more required jobs failed or were cancelled."
-            echo "$failed_or_cancelled"
+          if [[ -n "$unsuccessful_jobs" ]]; then
+            echo "One or more required jobs did not succeed."
+            echo "$unsuccessful_jobs"
             exit 1
           fi
 

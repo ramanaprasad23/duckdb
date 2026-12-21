@@ -872,9 +872,9 @@ class JobStagesTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
     @unittest.skipUnless(shutil.which("bash") and shutil.which("jq"), "requires Bash and jq")
-    def test_summary_rejects_failed_or_cancelled_jobs(self):
-        for job_id in ("linux-release-tests", "check-patches"):
-            for job_result in ("failure", "cancelled"):
+    def test_summary_rejects_unsuccessful_jobs(self):
+        for job_id in ("linux-release-tests", "check-patches", "swift"):
+            for job_result in ("failure", "cancelled", "abandoned"):
                 with self.subTest(job_id=job_id, job_result=job_result):
                     results = {job: "success" for job in self._main_workflow_job_ids() - {"summary"}}
                     results[job_id] = job_result
