@@ -92,6 +92,8 @@ public:
 	vector<unique_ptr<AsyncTask>> &&ExtractAsyncTasks();
 
 #ifdef DUCKDB_DEBUG_ASYNC_SINK_SOURCE
+	//! Client-local marker for connections that record test results.
+	static constexpr const char *DISABLE_TEST_INJECTION = "duckdb_disable_async_test_injection";
 	//! Randomly generate a BLOCKED test result, returns false if no test tasks were generated
 	static bool TryGenerateTestResult(AsyncResult &result);
 #endif

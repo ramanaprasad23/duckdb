@@ -734,7 +734,7 @@ public:
 		auto &l_state = data_p.local_state->Cast<TableScanLocalState>();
 
 #ifdef DUCKDB_DEBUG_ASYNC_SINK_SOURCE
-		{
+		if (!context.GetContext().GetRegisteredState().Get<ClientContextState>(AsyncResult::DISABLE_TEST_INJECTION)) {
 			AsyncResult test_result;
 			if (AsyncResult::TryGenerateTestResult(test_result) && data_p.HandleBlocked(context, test_result)) {
 				return;

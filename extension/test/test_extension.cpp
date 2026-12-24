@@ -11,6 +11,7 @@
 #include "duckdb/main/extension_helper.hpp"
 #include "duckdb/main/extension_load_options.hpp"
 #include "duckdb/main/query_result.hpp"
+#include "duckdb/parallel/async_result.hpp"
 #include "duckdb_test/test_registry.hpp"
 #include "debug_fs_extension.hpp"
 #include "sqllogic_test_executor.hpp"
@@ -1134,6 +1135,11 @@ static void InitializeStateDatabase(ClientContext &context, TestRunState &state,
 	state.state_db = make_uniq<DuckDB>(state.state_database);
 	state.state_connection = make_uniq<Connection>(Connection::CreateInternal(*state.state_db->instance));
 	auto &connection = *state.state_connection;
+#ifdef DUCKDB_DEBUG_ASYNC_SINK_SOURCE
+	// A synthetic scan failure here would discard the result of the actual test.
+	connection.context->GetContext().GetRegisteredState().GetOrCreate<ClientContextState>(
+	    AsyncResult::DISABLE_TEST_INJECTION);
+#endif
 	connection.BeginTransaction();
 	try {
 		auto create_result =
