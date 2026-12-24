@@ -34,10 +34,13 @@ export LOCAL_EXTENSION_DIR_MALFORMED_INFO="$TEST_DIR/extension_dir_malformed_inf
 # Extension dir with a metadata install version that mismatches the files metadata
 export LOCAL_EXTENSION_DIR_INFO_INCORRECT_VERSION="$TEST_DIR/extension_dir_malformed_info_incorrect_version"
 
+restore_test_data() {
+  rm -r "$TEST_DIR"
+  cp -R "$TEST_DIR_COPY" "$TEST_DIR"
+}
+
 if [ -d "$TEST_DIR_COPY" ]; then
-  # REUSE PREVIOUSLY GENERATED DATA
-  rm -r $TEST_DIR
-  cp -R $TEST_DIR_COPY $TEST_DIR
+  restore_test_data
 else
   # GENERATE FRESH DATA
   mkdir -p $TEST_DIR
@@ -176,4 +179,16 @@ export REMOTE_EXTENSION_REPO_DIRECT_PATH=http://duckdb-minio.com:9000/test-bucke
 ################
 ### Run test
 ################
-RUN_EXTENSION_UPDATE_TEST=1 "$DUCKDB_BUILD_DIR/test/run" test/extension/update_extensions_ci.test
+# FORCE INSTALL repairs the deliberately corrupted metadata. Restore it before each CI retry.
+retries=0
+if [ -n "${CI:-}" ]; then
+  retries=2
+fi
+until RUN_EXTENSION_UPDATE_TEST=1 "$DUCKDB_BUILD_DIR/test/run" --max-retries 0 test/extension/update_extensions_ci.test; do
+  status=$?
+  if [ "$retries" -eq 0 ]; then
+    exit "$status"
+  fi
+  retries=$((retries - 1))
+  restore_test_data
+done
