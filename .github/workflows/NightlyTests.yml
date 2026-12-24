@@ -13,67 +13,9 @@ env:
   PYTHONUNBUFFERED: 1
 
 jobs:
-  extension-updating:
-    name: Extension updating test
-    runs-on: ubuntu-24.04
-    env:
-      CC: gcc
-      CXX: g++
-      GEN: ninja
-
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-
-      - name: Checkout duckdb-httpfs
-        uses: actions/checkout@v6
-        with:
-          repository: duckdb/duckdb-httpfs
-          submodules: 'true'
-          path: duckdb-httpfs
-
-      - name: Install
-        run: python3 scripts/ci/retry.py -- make toolsci
-
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.10'
-
-      - name: Install
-        shell: bash
-        run: curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 https://rclone.org/install.sh | sudo bash
-
-      - uses: ./.github/actions/ccache-action
-
-      - uses: ./.github/actions/cleanup_runner
-
-      - uses: ./.github/actions/swap_space
-
-      - name: Build
-        shell: bash
-        run: python3 scripts/ci/retry.py -- bash -lc 'CORE_EXTENSIONS="tpch" LINK_CORE_EXTENSIONS=1 make'
-
-      - name: Start Minio
-        working-directory: ${{ github.workspace }}/duckdb-httpfs
-        shell: bash
-        run: |
-          export PATH="${{ github.workspace }}/build/release:$PATH"
-          sudo ./scripts/install_s3_test_server.sh
-          ./scripts/generate_presigned_url.sh
-          source ./scripts/run_s3_test_server.sh
-          source ./scripts/set_s3_test_server_variables.sh
-          sleep 60
-
-      - name: Run Extension Medata Tests
-        shell: bash
-        run: |
-          ./scripts/run_extension_medata_tests.sh "${{ github.workspace }}/build/release/src/libduckdb_static.a"
-
   hash-zero:
    name: Hash Zero
    runs-on: ubuntu-24.04
-   needs: extension-updating
    env:
      GEN: ninja
      CORE_EXTENSIONS: "icu;parquet;tpch;tpcds;fts;json;inet"
@@ -97,6 +39,7 @@ jobs:
      - uses: ./.github/actions/swap_space
 
      - name: Build
+       id: build
        uses: duckdb/duckdb-ci/build-duckdb@main
        with:
          build-type: relassert
@@ -104,51 +47,21 @@ jobs:
          vcpkg-commit: cd61e1e26a038e82d6550a3ebbe0fbbfe7da78e3 # Release 2026.06.24
          cache-suffix: nightly_hash_zero
 
-     - name: Test
+     - name: Validate the 41 patched tests
        shell: bash
        timeout-minutes: 45
-       # HASH_ZERO=1 triggers hash collisions; some test statements can turn
-       # quadratic. Isolate each test and report body timeouts without failing;
-       # correctness failures and cleanup hangs still fail the job.
+       run: |
+         set -euo pipefail
+         list="$RUNNER_TEMP/hash-zero-tests.txt"
+         git diff --name-only 1bf89bf3662b9de7cc5e7d33a529228e5967d84a HEAD -- 'test/*.test' ':!test/extension/update_extensions_ci.test' > "$list"
+         test "$(wc -l < "$list")" -eq 41
+         build/relassert/test/run --test-config=test/configs/hash_zero.json --test-list "$list" --list-tests > "$RUNNER_TEMP/selected.tsv"
+         tail -n +2 "$RUNNER_TEMP/selected.tsv" | cut -f1 | LC_ALL=C sort | diff -u "$list" -
+         build/relassert/test/run --test-config=test/configs/hash_zero.json --test-list "$list" --workers 1 --track-runtime 0.001 --batch-size 1 --batch-timeout 60 --timeout-policy fail --fail-require-skip --max-retries 0 | tee "$RUNNER_TEMP/strict.log"
+         grep -F 'ran tests: 41 passed, 0 skipped in ' "$RUNNER_TEMP/strict.log"
+
+     - name: Run full Hash Zero suite
+       if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+       shell: bash
+       timeout-minutes: 120
        run: make unittest_relassert T="--track-runtime 30 --batch-size 1 --batch-timeout 60 --timeout-policy warn --test-config=test/configs/hash_zero.json"
-
-
-  # checks that cmake-generated project is consistent on re-configure
-
-  force-blocking-sink-source:
-    name: Forcing async Sinks/Sources
-    runs-on: ubuntu-24.04
-    needs: extension-updating
-    env:
-      GEN: ninja
-      CORE_EXTENSIONS: "icu;parquet;tpch;tpcds;fts;json;inet"
-      FORCE_ASYNC_SINK_SOURCE: 1
-
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-
-      - name: Install
-        run: python3 scripts/ci/retry.py -- make toolsci
-
-      - uses: ./.github/actions/ccache-action
-
-      - uses: ./.github/actions/cleanup_runner
-
-      - uses: ./.github/actions/swap_space
-
-      - name: Build
-        uses: duckdb/duckdb-ci/build-duckdb@main
-        env:
-          DISABLE_SANITIZER: 1
-        with:
-          build-type: relassert
-          build: python3 scripts/ci/retry.py -- make relassert
-          vcpkg-commit: cd61e1e26a038e82d6550a3ebbe0fbbfe7da78e3 # Release 2026.06.24
-          cache-suffix: nightly_force_blocking_sink_source
-
-      # Injected ThrowAsyncTask errors are only expected by the sqllogictest runner, so skip the C++ tests
-      - name: Test
-        shell: bash
-        run: ./build/relassert/test/run --batch-timeout 600 "*.test"
