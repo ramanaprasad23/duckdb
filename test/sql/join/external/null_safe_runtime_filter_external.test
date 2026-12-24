@@ -8,14 +8,32 @@ SET disabled_optimizers='statistics_propagation,join_order,build_side_probe_side
 statement ok
 SET dynamic_or_filter_threshold=0;
 
+skipif hash_zero
 statement ok
 CREATE TABLE probe AS
 SELECT CASE WHEN i%101=0 THEN NULL ELSE (i%4000)*1000000 END a FROM range(2000000)t(i);
 
+# Group the 2000 matching keys into 16 buckets of 125. Leave misses unchanged,
+# including the values that TRY_CAST turns into NULL.
+onlyif hash_zero
+statement ok
+CREATE TABLE probe AS
+SELECT CASE WHEN i%101=0 THEN NULL
+            WHEN i%4000<2000 THEN ((i%4000)//125)*125000000
+            ELSE (i%4000)*1000000 END a
+FROM range(2000000)t(i);
+
 # Exceed the probe partition buffers even with four threads.
+skipif hash_zero
 statement ok
 CREATE TABLE build AS
 SELECT CASE WHEN i%97=0 THEN NULL ELSE (i%2000)*1000000 END b FROM range(2000000)t(i);
+
+# A semi join needs only one copy of each matching key, including NULL.
+onlyif hash_zero
+statement ok
+CREATE TABLE build AS
+SELECT i * 125000000 AS b FROM range(16) t(i) UNION ALL SELECT NULL;
 
 foreach threads 1 4
 
@@ -43,6 +61,7 @@ analyzed_plan	<REGEX>:(?s).*Dynamic Filters:.*IN BF.*
 statement ok
 CALL disable_logging();
 
+skipif hash_zero
 query I
 SELECT bool_or(info.external::BOOLEAN)::INTEGER
 FROM duckdb_logs_parsed('PhysicalOperator')

@@ -20,6 +20,7 @@ SELECT count(*) FROM (SELECT a.k, count(*) FROM a JOIN b ON a.k=b.k GROUP BY a.k
 ----
 4
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT a.k, count(*) FROM a JOIN b ON a.k=b.k GROUP BY a.k;
 ----
@@ -31,6 +32,7 @@ SELECT count(*) FROM (SELECT a.k,b.k,count(*) FROM a JOIN b ON a.k=b.k GROUP BY 
 ----
 4
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT a.k,b.k,count(*) FROM a JOIN b ON a.k=b.k GROUP BY a.k,b.k;
 ----
@@ -42,6 +44,7 @@ SELECT count(*) FROM (SELECT b.k,a.k,count(*) FROM a JOIN b ON a.k=b.k GROUP BY 
 ----
 4
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT b.k,a.k,count(*) FROM a JOIN b ON a.k=b.k GROUP BY b.k,a.k;
 ----
@@ -53,6 +56,7 @@ SELECT count(*) FROM (SELECT DISTINCT a.k,b.k FROM a JOIN b ON a.k=b.k);
 ----
 4
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT DISTINCT a.k,b.k FROM a JOIN b ON a.k=b.k;
 ----
@@ -64,6 +68,7 @@ SELECT count(*) FROM (WITH c AS MATERIALIZED (SELECT a.k x,b.k y FROM a JOIN b O
 ----
 4
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) WITH c AS MATERIALIZED (SELECT a.k x,b.k y FROM a JOIN b ON a.k=b.k) SELECT x,y,count(*) FROM c GROUP BY x,y;
 ----
@@ -75,6 +80,7 @@ SELECT count(*) FROM (SELECT a.k,b.m,count(*) FROM a JOIN b ON a.k=b.k GROUP BY 
 ----
 16
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT a.k,b.m,count(*) FROM a JOIN b ON a.k=b.k GROUP BY a.k,b.m;
 ----
@@ -86,6 +92,7 @@ SELECT count(*) FROM (SELECT a.k,b.k,b.m,count(*) FROM a JOIN b ON a.k=b.k GROUP
 ----
 16
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT a.k,b.k,b.m,count(*) FROM a JOIN b ON a.k=b.k GROUP BY a.k,b.k,b.m;
 ----
@@ -97,6 +104,7 @@ SELECT count(*) FROM (SELECT a.k,b.k,count(*) FROM a JOIN b ON a.k IS NOT DISTIN
 ----
 4
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT a.k,b.k,count(*) FROM a JOIN b ON a.k IS NOT DISTINCT FROM b.k GROUP BY a.k,b.k;
 ----
@@ -108,6 +116,7 @@ SELECT count(*) FROM (WITH c AS MATERIALIZED (SELECT a.k x,a.k xx,b.k y,b.k yy F
 ----
 4
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) WITH c AS MATERIALIZED (SELECT a.k x,a.k xx,b.k y,b.k yy FROM a JOIN b ON a.k=b.k) SELECT xx,y,x,yy,count(*) FROM c GROUP BY xx,y,x,yy;
 ----
@@ -139,6 +148,7 @@ statement ok
 ANALYZE floats;
 
 # Partial aggregation uses the same alias proof for its lower grouping estimate.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 WITH ab AS MATERIALIZED (SELECT a.k x,b.k y,a.m v FROM a JOIN b ON a.k=b.k)
@@ -161,6 +171,7 @@ SELECT count(*) FROM (WITH l AS MATERIALIZED (SELECT k x,k y FROM a), r AS MATER
 ----
 4
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) WITH l AS MATERIALIZED (SELECT k x,k y FROM a), r AS MATERIALIZED (SELECT k x,k y FROM b) SELECT r.y,l.x,r.x,l.y,count(*) FROM l JOIN r ON l.x=r.x GROUP BY r.y,l.x,r.x,l.y;
 ----
@@ -172,6 +183,7 @@ SELECT count(*) FROM (SELECT a.k,b.k,c.k,count(*) FROM a JOIN b ON a.k=b.k JOIN 
 ----
 4
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT a.k,b.k,c.k,count(*) FROM a JOIN b ON a.k=b.k JOIN c ON b.k=c.k GROUP BY c.k,a.k,b.k;
 ----
@@ -183,6 +195,7 @@ SELECT count(*) FROM (SELECT a.k,n.k,count(*) FROM a JOIN n ON a.k=n.k GROUP BY 
 ----
 3
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT a.k,n.k,count(*) FROM a JOIN n ON a.k=n.k GROUP BY a.k,n.k;
 ----
@@ -194,6 +207,7 @@ SELECT count(*) FROM (SELECT l.k,r.k,count(*) FROM n l JOIN n r ON l.k IS NOT DI
 ----
 4
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT l.k,r.k,count(*) FROM n l JOIN n r ON l.k IS NOT DISTINCT FROM r.k GROUP BY l.k,r.k;
 ----
@@ -205,6 +219,7 @@ SELECT count(*) FROM (SELECT a.k,b.k,count(*) FROM a CROSS JOIN b GROUP BY a.k,b
 ----
 16
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT a.k,b.k,count(*) FROM a CROSS JOIN b GROUP BY a.k,b.k;
 ----
@@ -216,6 +231,7 @@ SELECT count(*) FROM (SELECT a.k,s.k,count(*) FROM a LEFT JOIN shifted s ON a.k=
 ----
 4
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT a.k,s.k,count(*) FROM a LEFT JOIN shifted s ON a.k=s.k GROUP BY a.k,s.k;
 ----
@@ -227,6 +243,7 @@ SELECT count(*) FROM (SELECT a.k,s.k,count(*) FROM a FULL JOIN shifted s ON a.k=
 ----
 6
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT a.k,s.k,count(*) FROM a FULL JOIN shifted s ON a.k=s.k GROUP BY a.k,s.k;
 ----
@@ -238,6 +255,7 @@ SELECT count(*) FROM (SELECT l.k,r.k,count(*) FROM floats l JOIN floats r ON l.k
 ----
 4
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT l.k,r.k,count(*) FROM floats l JOIN floats r ON l.k=r.k GROUP BY l.k,r.k;
 ----
@@ -249,6 +267,7 @@ SELECT count(*) FROM (SELECT a.k,b.k,count(*) FROM a JOIN b ON a.k=b.k%2 GROUP B
 ----
 4
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT a.k,b.k,count(*) FROM a JOIN b ON a.k=b.k%2 GROUP BY a.k,b.k;
 ----
@@ -260,6 +279,7 @@ SELECT count(*) FROM (WITH l AS MATERIALIZED (SELECT k x,k y FROM a), r AS MATER
 ----
 4
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) WITH l AS MATERIALIZED (SELECT k x,k y FROM a), r AS MATERIALIZED (SELECT k x,k y FROM b) SELECT r.y,l.x,r.x,l.y,count(*) FROM l JOIN r ON l.x=r.x AND l.y=r.y GROUP BY r.y,l.x,r.x,l.y;
 ----
@@ -286,6 +306,7 @@ SELECT count(*) FROM (SELECT a.k,b.k,count(*) FROM a JOIN b ON a.k<=b.k GROUP BY
 ----
 10
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT a.k,b.k,count(*) FROM a JOIN b ON a.k<=b.k GROUP BY a.k,b.k;
 ----
@@ -297,6 +318,7 @@ SELECT count(*) FROM (SELECT a.k,bigs.k,count(*) FROM a JOIN bigs ON a.k=bigs.k 
 ----
 4
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT a.k,bigs.k,count(*) FROM a JOIN bigs ON a.k=bigs.k GROUP BY a.k,bigs.k;
 ----
@@ -308,6 +330,7 @@ SELECT count(*) FROM (SELECT l.k,r.k,count(*) FROM strings l JOIN strings r ON l
 ----
 4
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT l.k,r.k,count(*) FROM strings l JOIN strings r ON l.k=r.k GROUP BY l.k,r.k;
 ----

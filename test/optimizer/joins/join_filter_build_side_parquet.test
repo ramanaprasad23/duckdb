@@ -27,6 +27,7 @@ COPY (
 ) TO '{TEST_DIR}/jf_build.parquet' (FORMAT PARQUET);
 
 # The wide filtered scan should build the runtime filter even without observed distinct counts.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT *
 FROM (SELECT id FROM jf_probe GROUP BY id) p

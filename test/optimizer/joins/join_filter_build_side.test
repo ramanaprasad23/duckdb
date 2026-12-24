@@ -34,6 +34,7 @@ statement ok
 SET explain_output='physical_only';
 
 # The probe group is cheaper to build, but jf_build can filter its large input scan.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT *
 FROM (SELECT id FROM jf_probe GROUP BY id) p
@@ -49,6 +50,7 @@ CREATE TABLE jf_cast_probe AS SELECT (range % 1000)::DOUBLE AS id FROM range(100
 statement ok
 ANALYZE jf_cast_probe;
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT *
 FROM (SELECT id FROM jf_cast_probe GROUP BY id) p
@@ -64,6 +66,7 @@ CREATE TABLE jf_ids AS SELECT range::INTEGER AS id FROM range(50000);
 statement ok
 ANALYZE jf_ids;
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT *
 FROM (SELECT id FROM jf_cast_probe GROUP BY id) p

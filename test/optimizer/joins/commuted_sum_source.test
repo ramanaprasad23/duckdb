@@ -93,6 +93,7 @@ foreach first,second a,c c,a
 
 foreach lhs,rhs a.pos,c.pos c.pos,a.pos
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 SELECT count(*)

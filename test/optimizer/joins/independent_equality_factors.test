@@ -14,6 +14,7 @@ statement ok
 ANALYZE coordinates;
 
 # Each pair joins on one coordinate. Closing the relation cycle adds a distinct equality connection.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 SELECT a.v FROM coordinates a JOIN coordinates b ON a.x=b.x
@@ -28,6 +29,7 @@ JOIN coordinates c ON b.y=c.y AND c.z=a.z;
 4096
 
 # Reordering the inputs and repeating a reversed condition does not change the factors.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 SELECT a.v FROM coordinates c JOIN coordinates b ON c.y=b.y
@@ -36,6 +38,7 @@ JOIN coordinates a ON a.z=c.z AND b.x=a.x AND a.x=b.x;
 logical_opt	<REGEX>:(?s).*"Estimated Cardinality":\s*"4096"\s*}\s*}\s*\]\s*$
 
 # A transitive equality within one coordinate is redundant, even though it closes a relation cycle.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 SELECT a.v FROM coordinates a JOIN coordinates b ON a.x=b.x
@@ -58,6 +61,7 @@ FROM range(256) t(i);
 statement ok
 ANALYZE repeated_coordinates;
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT a.v FROM repeated_coordinates a JOIN repeated_coordinates b USING (x, y);
 ----
@@ -68,6 +72,7 @@ SELECT count(*) FROM repeated_coordinates a JOIN repeated_coordinates b USING (x
 ----
 4096
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT a.v FROM repeated_coordinates a JOIN repeated_coordinates b USING (x, y, z);
 ----
@@ -79,6 +84,7 @@ SELECT count(*) FROM repeated_coordinates a JOIN repeated_coordinates b USING (x
 1024
 
 # Each contributing composite pair uses the same joint-domain estimate of eight.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 SELECT a.v FROM repeated_coordinates a JOIN repeated_coordinates b USING (x, y)
@@ -99,6 +105,7 @@ CREATE TABLE correlated AS SELECT (i % 4)::INTEGER x, (i % 4)::INTEGER y FROM ra
 statement ok
 ANALYZE correlated;
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT a.x FROM correlated a JOIN correlated b USING (x, y);
 ----

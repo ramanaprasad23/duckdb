@@ -115,6 +115,7 @@ logical_opt	<!REGEX>:.*Dynamic Filter.*
 # the rule's own scan dynamic filter: under a LIMIT without ORDER BY the Top-N is created by this rule, after the
 # Top-N optimizer, so the only dynamic filter a scan can carry is this rule's (the ORDER BY shapes also carry the TOP_N's
 # on the same column, which hides whether this rule pushed one)
+skipif hash_zero
 query II
 EXPLAIN SELECT k, count(*), sum(v) FROM w GROUP BY k LIMIT 3
 ----

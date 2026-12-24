@@ -68,6 +68,13 @@ CALL enable_logging('PhysicalOperator', storage='memory');
 statement ok
 CALL truncate_duckdb_logs();
 
+onlyif hash_zero
+query II
+EXPLAIN (ANALYZE, FORMAT JSON) SELECT count(*) FROM probe ANTI JOIN build USING(k);
+----
+analyzed_plan	<REGEX>:(?s).*"Dynamic Filters":.*NOT IN PRF.*
+
+skipif hash_zero
 query II
 EXPLAIN (ANALYZE, FORMAT JSON) SELECT count(*) FROM probe ANTI JOIN build USING(k);
 ----
@@ -76,6 +83,7 @@ analyzed_plan	<!REGEX>:(?s).*"Dynamic Filters":.*
 statement ok
 CALL disable_logging();
 
+skipif hash_zero
 query I
 SELECT info.external::BOOLEAN FROM duckdb_logs_parsed('PhysicalOperator')
 WHERE class='PhysicalHashJoin' AND event='Finalize';

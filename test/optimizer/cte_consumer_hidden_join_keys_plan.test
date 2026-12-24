@@ -11,6 +11,7 @@ require vector_size 2048
 include test/optimizer/cte_consumer_hidden_join_keys.test
 
 # The disjoint year domains exclude the intervening year as well.
+skipif hash_zero
 query II
 EXPLAIN (ANALYZE, FORMAT JSON)
 SELECT count(*), sum(current_total), sum(next_total) FROM year_pairs;
@@ -18,6 +19,7 @@ SELECT count(*), sum(current_total), sum(next_total) FROM year_pairs;
 analyzed_plan	<REGEX>:(?s).*"Table": "[^"]*[.]calendar"[^}]*},\s*"intermediate_rows": 742,.*
 
 # The producer aggregates 7,420 sales into 106 weeks, rather than processing every year.
+skipif hash_zero
 query II
 EXPLAIN (ANALYZE, FORMAT JSON)
 SELECT count(*), sum(current_total), sum(next_total) FROM year_pairs;

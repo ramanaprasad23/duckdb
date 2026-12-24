@@ -44,6 +44,14 @@ EXPLAIN (SQL) SELECT k FROM documents WHERE hash(j, 'x' COLLATE nocase) = hash('
 ----
 sql	<REGEX>:(?s).*hash\(r0\.column1, CAST\('x' COLLATE "binary" AS VARCHAR\)\).*
 
+onlyif hash_zero
+query I rowsort
+SELECT k FROM documents WHERE hash(j, 'x' COLLATE nocase) = hash('"A"'::JSON, 'x' COLLATE nocase);
+----
+1
+2
+
+skipif hash_zero
 query I
 SELECT k FROM documents WHERE hash(j, 'x' COLLATE nocase) = hash('"A"'::JSON, 'x' COLLATE nocase);
 ----

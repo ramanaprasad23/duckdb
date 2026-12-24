@@ -113,6 +113,17 @@ FROM (
 physical_plan	<REGEX>:.*"Table": "[^"]*mixed_targets"[^}]*"Filters": [^}]*bit_count\(k\) = 1.*
 
 # Leaves inside a projected subtree do not count as additional hidden inputs.
+onlyif hash_zero
+query I
+SELECT count(*)
+FROM (
+	SELECT length(s) AS k FROM mixed_keys
+	WHERE hidden = length(s) AND hash(length(s), hidden) = hash(2::BIGINT, 2::BIGINT)
+) p JOIN mixed_targets t USING (k);
+----
+1600
+
+skipif hash_zero
 query I
 SELECT count(*)
 FROM (
@@ -222,6 +233,20 @@ SELECT *, hash(x2, x2) AS x3 FROM (
 statement ok
 CREATE TABLE growing_targets AS SELECT (i % 16)::UBIGINT AS k FROM range(1600) t(i);
 
+onlyif hash_zero
+query I
+SELECT count(*)
+FROM (
+	SELECT k FROM (
+		SELECT k, x1 FROM (
+			SELECT k, x1, x2 FROM growing_keys WHERE x3 = hash(x2, x2) AND hash(x3) <> 0
+		) a WHERE x2 = hash(x1, x1)
+	) b WHERE x1 = hash(k, k)
+) p JOIN growing_targets t USING (k);
+----
+0
+
+skipif hash_zero
 query I
 SELECT count(*)
 FROM (

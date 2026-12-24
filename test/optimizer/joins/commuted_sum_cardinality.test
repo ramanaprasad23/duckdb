@@ -132,6 +132,7 @@ JOIN range(6000) b(pos) ON b.pos IS NOT DISTINCT FROM {lhs} + {rhs};
 ----
 119810
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 SELECT count(*)

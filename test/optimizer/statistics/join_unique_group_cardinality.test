@@ -86,6 +86,7 @@ logical_opt	<REGEX>:(?s).*AGGREGATE \(est=16\).*
 
 # Singleton groups forward the payload domain as well as the row estimate.
 # The references from range have no stored statistics.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 WITH h AS MATERIALIZED (
@@ -106,6 +107,7 @@ SELECT count(*) FROM h JOIN (SELECT (i%4)::INTEGER v FROM range(16) r(i)) refs U
 64
 
 # Multiplying joins cannot use the singleton proof (32 input rows, 16 groups).
+skipif hash_zero
 query II
 EXPLAIN (FORMAT compact)
 SELECT l.a,l.b,count(*) n,max(r.v) v
@@ -122,6 +124,7 @@ SELECT count(*),sum(n) FROM (
 16	32
 
 # Matching only part of the other input's key still permits multiplication.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT compact)
 SELECT l.a,l.b,count(*) n,max(r.v) v
@@ -131,6 +134,7 @@ logical_opt	<REGEX>:(?s).*AGGREGATE \(est=14\).*
 
 # A NULL-extended key from a FULL join is not a key of the join result.
 # The two unmatched right rows add to the 16 matched rows and share one NULL-extended left key.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT compact)
 SELECT l.a,l.b,count(*) n

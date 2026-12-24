@@ -15,6 +15,7 @@ statement ok
 SET explain_output='optimized_only';
 
 # Each set emits four groups.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT compact)
 SELECT k,m FROM grouping_input GROUP BY GROUPING SETS ((k),(m));
@@ -29,6 +30,7 @@ SELECT count(*) FROM (
 8
 
 # The empty set emits an additional row.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT compact)
 SELECT k FROM grouping_input GROUP BY ROLLUP(k);
@@ -43,6 +45,7 @@ SELECT count(*) FROM (
 5
 
 # Duplicate sets contribute rows independently, including to a later join.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT compact)
 SELECT g.k
@@ -76,6 +79,7 @@ SELECT count(*) FROM (
 2
 
 # A single grouping set retains its usual estimate.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT compact)
 SELECT k FROM grouping_input GROUP BY GROUPING SETS ((k));
@@ -105,6 +109,7 @@ SELECT count(*) FROM (
 ----
 21
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT compact)
 SELECT k,m FROM unique_grouping_input GROUP BY ROLLUP(k,m);
@@ -119,6 +124,7 @@ SELECT k,m FROM unique_grouping_input GROUP BY GROUPING SETS ((k,m),(k,m));
 logical_opt	<REGEX>:(?s).*AGGREGATE \(est=32\).*
 
 # Neither part of a composite key is independently unique.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT compact)
 SELECT k,m FROM unique_grouping_input GROUP BY GROUPING SETS ((k),(m));
@@ -142,6 +148,7 @@ INSERT INTO nullable_unique_grouping_input SELECT * FROM grouping_input;
 statement ok
 ANALYZE nullable_unique_grouping_input;
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT compact)
 SELECT k,m FROM nullable_unique_grouping_input GROUP BY GROUPING SETS ((k,m),());

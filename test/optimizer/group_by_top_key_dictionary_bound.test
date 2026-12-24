@@ -68,6 +68,7 @@ n0003
 
 endloop
 
+skipif hash_zero
 query II
 EXPLAIN SELECT name, count(*), sum(v) FROM fact JOIN dim USING (k) GROUP BY name ORDER BY name LIMIT 3
 ----

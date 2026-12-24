@@ -30,6 +30,7 @@ statement ok
 SET explain_output='optimized_only';
 
 # The CTE has repeated keys: this is an alias proof, not a uniqueness proof.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT compact)
 WITH g AS MATERIALIZED (SELECT k x,k y FROM alias_keys)
@@ -46,6 +47,7 @@ SELECT count(*),sum(n) FROM (
 4	16
 
 # Reordered grouping columns and a retained payload exercise binding-based mapping.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT compact)
 WITH g AS MATERIALIZED (SELECT m payload,k x,k y FROM alias_keys)
@@ -54,6 +56,7 @@ SELECT g.y,g.x,max(g.payload) payload FROM g JOIN dimension d ON g.x=d.k GROUP B
 logical_opt	<REGEX>:(?s).*AGGREGATE \(est=4\).*
 
 # Multiplication also retains same-input aliases.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT compact)
 WITH g AS MATERIALIZED (SELECT k x,k y FROM alias_keys)
@@ -70,6 +73,7 @@ SELECT count(*),sum(n) FROM (
 4	64
 
 # Preserve the tighter filtered domain when the aliases become one factor.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT compact)
 WITH g AS MATERIALIZED (SELECT k x,k y FROM alias_keys)
@@ -79,6 +83,7 @@ WHERE g.y IN (0,2) GROUP BY g.x,g.y;
 logical_opt	<REGEX>:(?s).*AGGREGATE \(est=2\).*
 
 # An unresolved computed grouping key must not hide the two known aliases.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT compact)
 WITH g AS MATERIALIZED (SELECT k x,k y,m+1 z FROM alias_keys)
@@ -88,6 +93,7 @@ logical_opt	<REGEX>:(?s).*AGGREGATE \(est=9\).*
 
 # Both aliases become NULL together. Match the existing single-key estimate;
 # the extra NULL group's domain estimation is separate from alias recognition.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT compact)
 WITH g AS MATERIALIZED (SELECT k x,k y FROM alias_keys)
@@ -106,6 +112,7 @@ SELECT count(*),sum(n) FROM (
 5	18
 
 # A MARK join leaves the left-side alias identity intact.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT compact)
 WITH g AS MATERIALIZED (SELECT k x,k y FROM alias_keys)
@@ -115,6 +122,7 @@ FROM g GROUP BY g.x,g.y;
 logical_opt	<REGEX>:(?s).*AGGREGATE \(est=4\).*
 
 # Equal NDVs do not prove that two different source columns are aliases.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT compact)
 WITH g AS MATERIALIZED (SELECT k x,m y FROM alias_keys)
@@ -124,6 +132,7 @@ logical_opt	<REGEX>:(?s).*AGGREGATE \(est=9\).*
 
 # Separate references remain independent; recover the aliases within each input
 # without collapsing the two input row streams.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT compact)
 WITH g AS MATERIALIZED (SELECT k x,k y FROM alias_keys)

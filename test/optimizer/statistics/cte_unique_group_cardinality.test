@@ -37,6 +37,7 @@ SELECT x,y,count(*) n FROM h GROUP BY x,y;
 ----
 logical_opt	<REGEX>:(?s).*"CTE Name": "g"[^}]*"Estimated Cardinality": "16".*
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 WITH g AS MATERIALIZED (SELECT a,b FROM group_keys)
@@ -45,6 +46,7 @@ SELECT a,b,count(*) n FROM g WHERE a=1 GROUP BY a,b;
 logical_opt	<REGEX>:(?s).*"CTE Name": "g"[^}]*"Estimated Cardinality": "4".*
 
 # A partial key does not make every input row its own group.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 WITH g AS MATERIALIZED (SELECT a,b FROM group_keys)
@@ -59,6 +61,7 @@ CREATE TABLE repeated_keys AS SELECT * FROM group_keys UNION ALL SELECT * FROM g
 statement ok
 ANALYZE repeated_keys;
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 WITH g AS MATERIALIZED (SELECT a,b FROM repeated_keys GROUP BY a,b)
@@ -67,6 +70,7 @@ SELECT a,b,count(*) n FROM g GROUP BY a,b;
 logical_opt	<REGEX>:(?s).*"CTE Name": "g"[^}]*"Estimated Cardinality": "13".*
 
 # Without a proof the ordinary estimate still applies (32 input rows, 16 actual groups).
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 WITH g AS MATERIALIZED (SELECT a,b FROM repeated_keys)
@@ -75,6 +79,7 @@ SELECT a,b,count(*) n FROM g GROUP BY a,b;
 logical_opt	<REGEX>:(?s).*"CTE Name": "g"[^}]*"Estimated Cardinality": "13".*
 
 # A proven singleton group forwards the payload domain; the RHS has no stored statistics.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 WITH g AS MATERIALIZED (SELECT * FROM group_keys),
@@ -113,6 +118,7 @@ SELECT y,k,count(*) n FROM h GROUP BY y,k;
 ----
 logical_opt	<REGEX>:(?s).*"CTE Name": "g"[^}]*"Estimated Cardinality": "16".*
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 WITH g AS MATERIALIZED (SELECT a x,a y,b FROM group_keys)
@@ -121,6 +127,7 @@ SELECT y,b,count(*) n FROM g WHERE b=1 GROUP BY y,b;
 logical_opt	<REGEX>:(?s).*"CTE Name": "g"[^}]*"Estimated Cardinality": "4".*
 
 # Tracing an alias must still require the complete key and an injective expression.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 WITH g AS MATERIALIZED (SELECT a x,a y,b FROM group_keys)
@@ -128,6 +135,7 @@ SELECT y,count(*) n FROM g GROUP BY y;
 ----
 logical_opt	<REGEX>:(?s).*"CTE Name": "g"[^}]*"Estimated Cardinality": "4".*
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 WITH g AS MATERIALIZED (SELECT a x,a%2 y,b FROM group_keys)
@@ -135,6 +143,7 @@ SELECT y,b,count(*) n FROM g GROUP BY y,b;
 ----
 logical_opt	<REGEX>:(?s).*"CTE Name": "g"[^}]*"Estimated Cardinality": "6".*
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 WITH g AS MATERIALIZED (SELECT a x,TRY_CAST(a AS BIGINT) y,b FROM group_keys)
@@ -142,6 +151,7 @@ SELECT y,b,count(*) n FROM g GROUP BY y,b;
 ----
 logical_opt	<REGEX>:(?s).*"CTE Name": "g"[^}]*"Estimated Cardinality": "9".*
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 WITH g AS MATERIALIZED (SELECT a x,a y,b FROM repeated_keys)

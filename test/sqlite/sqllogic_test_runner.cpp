@@ -999,6 +999,12 @@ void SQLLogicTestRunner::ExecuteScript(SQLLogicParser &parser, const string &scr
 				if (original_sqlite_test) {
 					our_system = our_system || system_name == "postgresql";
 				}
+#ifdef DUCKDB_HASH_ZERO
+				// Allow individual hash-sensitive checks to be conditional without skipping the rest of the test.
+				if (!original_sqlite_test && system_name == "hash_zero") {
+					our_system = true;
+				}
+#endif
 				if (our_system == skip_if) {
 					// we skip this command in two situations
 					// (1) skipif duckdb

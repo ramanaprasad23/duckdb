@@ -21,6 +21,7 @@ statement ok
 ANALYZE tuple_keys;
 
 # The scalar cycle shares only relation a with the composite pair.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 SELECT a.v FROM axes a JOIN axes b ON a.x=b.x
@@ -37,6 +38,7 @@ JOIN tuple_keys d ON a.u=d.u AND a.w=d.w;
 262144
 
 # Visiting the composite pair first and repeating an equality preserves the factors.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 SELECT a.v FROM tuple_keys d JOIN axes a ON d.u=a.u AND d.w=a.w
@@ -45,6 +47,7 @@ JOIN axes c ON c.z=a.z JOIN axes b ON b.y=c.y AND b.x=a.x AND a.x=b.x;
 logical_opt	<REGEX>:(?s).*"Estimated Cardinality":\s*"262144"\s*}\s*}\s*\]\s*$
 
 # A cycle within one coordinate does not add another equality factor.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 SELECT a.v FROM axes a JOIN axes b ON a.x=b.x
@@ -76,6 +79,7 @@ ANALYZE wide_axes;
 statement ok
 ANALYZE wide_keys;
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 SELECT a.v FROM wide_axes a JOIN wide_axes b ON a.x=b.x
@@ -107,6 +111,7 @@ ANALYZE correlated_axes;
 statement ok
 ANALYZE correlated_keys;
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 SELECT a.v FROM correlated_axes a JOIN correlated_axes b ON a.x=b.x
@@ -122,6 +127,7 @@ JOIN correlated_keys d ON a.u=d.u AND a.w=d.w;
 ----
 262144
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 SELECT a.v FROM correlated_keys d JOIN correlated_axes a ON d.u=a.u AND d.w=a.w
@@ -130,6 +136,7 @@ JOIN correlated_axes c ON c.z=a.z JOIN correlated_axes b ON b.y=c.y AND b.x=a.x;
 logical_opt	<REGEX>:(?s).*"Estimated Cardinality":\s*"262144"\s*}\s*}\s*\]\s*$
 
 # The residual keeps its existing factor without suppressing independent equality connections.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 SELECT a.v FROM axes a JOIN axes b ON a.x=b.x
@@ -156,6 +163,7 @@ FROM range(100) t(i);
 statement ok
 ANALYZE comparisons;
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 SELECT a.x FROM comparisons a JOIN comparisons b ON a.x=b.x AND a.y<>b.y;
@@ -167,6 +175,7 @@ SELECT count(*) FROM comparisons a JOIN comparisons b ON a.x=b.x AND a.y<>b.y;
 ----
 900
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 SELECT a.x FROM comparisons a JOIN comparisons b ON a.x=b.x AND a.y<b.y AND a.z<b.z;
@@ -185,6 +194,7 @@ CREATE TABLE observed_keys AS SELECT i::INTEGER k FROM range(4) t(i);
 statement ok
 ANALYZE observed_keys;
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 WITH c AS NOT MATERIALIZED (

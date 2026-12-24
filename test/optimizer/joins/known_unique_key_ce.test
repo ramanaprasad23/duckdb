@@ -112,6 +112,7 @@ SELECT count(*) FROM nullable_keys k JOIN facts f USING (a, b);
 1024
 
 # Grouping keys still work through a HAVING filter and projection.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 SELECT f.v FROM (SELECT b AS y, a AS x, count(*) n FROM facts GROUP BY a, b HAVING count(*) <> 5) k
@@ -126,6 +127,7 @@ JOIN facts f ON k.x=f.a AND k.y=f.b;
 1024
 
 # GROUPING() conservatively declines a key in the shared proof analysis.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 SELECT f.v, k.g FROM (SELECT a, b, grouping(a) g FROM facts GROUP BY a, b) k

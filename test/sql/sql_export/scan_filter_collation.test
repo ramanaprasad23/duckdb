@@ -384,6 +384,16 @@ SELECT s FROM binary_strings WHERE length(concat(s, 'x' COLLATE "C")) > 2 ORDER 
 Ab
 bA
 
+onlyif hash_zero
+query I rowsort
+SELECT s FROM binary_strings WHERE hash(s, 'A' COLLATE "C") = hash('A', 'A');
+----
+A
+Ab
+a
+bA
+
+skipif hash_zero
 query I
 SELECT s FROM binary_strings WHERE hash(s, 'A' COLLATE "C") = hash('A', 'A');
 ----
@@ -419,6 +429,16 @@ SELECT s FROM binary_strings WHERE list_position(['A' COLLATE "POSIX"], s COLLAT
 ----
 A
 
+onlyif hash_zero
+query I rowsort
+SELECT s FROM binary_strings WHERE hash(s COLLATE "POSIX", array_value('A' COLLATE "POSIX")) = hash('A', array_value('A'));
+----
+A
+Ab
+a
+bA
+
+skipif hash_zero
 query I
 SELECT s FROM binary_strings WHERE hash(s COLLATE "POSIX", array_value('A' COLLATE "POSIX")) = hash('A', array_value('A'));
 ----
@@ -443,6 +463,16 @@ EXPLAIN (SQL) SELECT s FROM binary_strings WHERE hash(s, {'v': 'A' COLLATE nocas
 ----
 sql	<REGEX>:(?s).*hash\(r0\.column0, .*struct_pack\(v := 'a' COLLATE C\)\).*
 
+onlyif hash_zero
+query I rowsort
+SELECT s FROM binary_strings WHERE hash(s, {'v': 'A' COLLATE nocase}) = hash('A', {'v': 'a'});
+----
+A
+Ab
+a
+bA
+
+skipif hash_zero
 query I
 SELECT s FROM binary_strings WHERE hash(s, {'v': 'A' COLLATE nocase}) = hash('A', {'v': 'a'});
 ----
@@ -454,6 +484,16 @@ EXPLAIN (SQL) SELECT s FROM binary_strings WHERE hash(s COLLATE "POSIX", [['A' C
 ----
 sql	<REGEX>:(?s).*hash\(r0\.column0 COLLATE POSIX, .*list_value\(.*list_value\('A' COLLATE POSIX\)\), .*struct_pack\(v := 'A' COLLATE POSIX\), .*array_value\('A' COLLATE POSIX\)\).*
 
+onlyif hash_zero
+query I rowsort
+SELECT s FROM binary_strings WHERE hash(s COLLATE "POSIX", [['A' COLLATE "POSIX"]], {'v': 'A' COLLATE "POSIX"}, array_value('A' COLLATE "POSIX")) = hash('A', [['A']], {'v': 'A'}, array_value('A'));
+----
+A
+Ab
+a
+bA
+
+skipif hash_zero
 query I
 SELECT s FROM binary_strings WHERE hash(s COLLATE "POSIX", [['A' COLLATE "POSIX"]], {'v': 'A' COLLATE "POSIX"}, array_value('A' COLLATE "POSIX")) = hash('A', [['A']], {'v': 'A'}, array_value('A'));
 ----
@@ -475,6 +515,16 @@ EXPLAIN (SQL) SELECT s FROM binary_strings WHERE hash(s, {'v': 'A'}) = hash('A',
 ----
 sql	<REGEX>:(?s).*hash\(r0\.column0, .*struct_pack\(v := 'a' COLLATE C\)\).*
 
+onlyif hash_zero
+query I rowsort
+SELECT s FROM binary_strings WHERE hash(s, {'v': 'A'}) = hash('A', {'v': 'a'});
+----
+A
+Ab
+a
+bA
+
+skipif hash_zero
 query I
 SELECT s FROM binary_strings WHERE hash(s, {'v': 'A'}) = hash('A', {'v': 'a'});
 ----
@@ -525,6 +575,16 @@ EXPLAIN (SQL) SELECT k FROM collated WHERE hash(c COLLATE "C", [['A' COLLATE "C"
 ----
 sql	<REGEX>:(?s).*hash\(r0\.column1 COLLATE C, .*list_value\(.*list_value\('A' COLLATE C\)\), .*struct_pack\(v := 'A' COLLATE C\), .*array_value\('A' COLLATE C\)\).*
 
+onlyif hash_zero
+query I rowsort
+SELECT k FROM collated WHERE hash(c COLLATE "C", [['A' COLLATE "C"]], {'v': 'A' COLLATE "C"}, array_value('A' COLLATE "C")) = hash('A', [['A']], {'v': 'A'}, array_value('A'));
+----
+1
+2
+3
+5
+
+skipif hash_zero
 query I
 SELECT k FROM collated WHERE hash(c COLLATE "C", [['A' COLLATE "C"]], {'v': 'A' COLLATE "C"}, array_value('A' COLLATE "C")) = hash('A', [['A']], {'v': 'A'}, array_value('A'));
 ----
@@ -546,6 +606,17 @@ SELECT k FROM collated WHERE list_contains([upper(c COLLATE "C")], c COLLATE "C"
 statement ok
 SET default_collation='nocase';
 
+onlyif hash_zero
+query I rowsort
+SELECT k FROM strings WHERE hash(s COLLATE "C", {'v': 'A' COLLATE "C"}) = hash('A' COLLATE "C", {'v': 'A' COLLATE "C"});
+----
+1
+2
+3
+5
+6
+
+skipif hash_zero
 query I
 SELECT k FROM strings WHERE hash(s COLLATE "C", {'v': 'A' COLLATE "C"}) = hash('A' COLLATE "C", {'v': 'A' COLLATE "C"});
 ----

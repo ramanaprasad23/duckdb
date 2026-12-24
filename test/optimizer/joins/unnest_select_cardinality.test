@@ -32,6 +32,7 @@ EXPLAIN (FORMAT JSON) SELECT unnest(xs) FROM unnest_stored;
 ----
 logical_opt	<REGEX>:.*"Expressions":\s*"UNNEST\(xs\)",\s*"Estimated Cardinality":\s*"6".*
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT unnest(varying) FROM unnest_stored WHERE i = 1;
 ----

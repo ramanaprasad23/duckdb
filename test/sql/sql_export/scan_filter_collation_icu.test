@@ -40,6 +40,17 @@ SELECT k FROM german WHERE list_position(['A'], d) = 1;
 ----
 2
 
+onlyif hash_zero
+query I rowsort
+SELECT k FROM german WHERE hash(d, 'A') = hash('A', 'A');
+----
+1
+2
+3
+5
+6
+
+skipif hash_zero
 query I
 SELECT k FROM german WHERE hash(d, 'A') = hash('A', 'A');
 ----

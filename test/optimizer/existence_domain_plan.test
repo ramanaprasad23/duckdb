@@ -57,6 +57,7 @@ WHERE NOT EXISTS(SELECT 1 FROM many_witnesses w WHERE CAST(p.f AS INTEGER)=w.v);
 physical_plan	<!REGEX>:.*HASH_GROUP_BY.*
 
 # Observed key coverage can favor retaining the restriction even without an index.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 SELECT * FROM probes p

@@ -27,6 +27,7 @@ SELECT count(*) FROM facts f SEMI JOIN
 ----
 10
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT f.id FROM facts f SEMI JOIN
 (SELECT k FROM (VALUES (42),(84)) v(k) LIMIT 1) r ON f.k=r.k;
@@ -39,6 +40,7 @@ SELECT count(*) FROM facts f ANTI JOIN
 ----
 990
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT f.id FROM facts f ANTI JOIN
 (SELECT k FROM (VALUES (42),(84)) v(k) LIMIT 1) r ON f.k=r.k;
@@ -53,6 +55,7 @@ JOIN ids d ON d.id=f.id;
 ----
 10
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT f.id FROM facts f SEMI JOIN
 (SELECT k AS renamed FROM (VALUES (42),(84)) v(k) LIMIT 1) r ON f.k=r.renamed
@@ -67,6 +70,7 @@ SELECT count(*) FROM facts f SEMI JOIN
 ----
 20
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT f.id FROM facts f SEMI JOIN
 (SELECT k FROM (VALUES (42),(84)) v(k) LIMIT 5) r ON f.k=r.k;

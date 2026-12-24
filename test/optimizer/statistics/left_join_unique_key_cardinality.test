@@ -172,6 +172,7 @@ SELECT count(*) FROM key_probe p LEFT JOIN r ON p.k = r.y AND p.m = r.m;
 6
 
 # A partial key and a nonunique input must retain the existing fanout estimates.
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON) SELECT p.id, r.payload FROM key_probe p LEFT JOIN key_grid r USING (k);
 ----
@@ -190,6 +191,7 @@ LEFT JOIN key_grid s ON p.k = s.k AND p.m = s.m;
 ----
 16	16	16
 
+skipif hash_zero
 query II
 EXPLAIN SELECT p.id, r.payload, s.payload
 FROM key_probe p LEFT JOIN key_grid r USING (k)

@@ -79,6 +79,7 @@ SELECT count(*) FROM cte_composite_keys f JOIN g ON f.a=g.a AND f.b=g.b;
 ----
 32768
 
+skipif hash_zero
 query II
 EXPLAIN (FORMAT JSON)
 WITH g AS MATERIALIZED (SELECT a,b,c FROM cte_composite_keys GROUP BY a,b,c)
