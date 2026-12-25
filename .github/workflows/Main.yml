@@ -65,7 +65,6 @@ jobs:
       runner_linux_arm64: ${{ fromJSON(steps.config.outputs.runners).linux_arm64 }}
       runner_windows_2022_x64: ${{ fromJSON(steps.config.outputs.runners).windows_2022_x64 }}
       runner_macos_arm64: ${{ fromJSON(steps.config.outputs.runners).macos_arm64 }}
-      runner_macos_14_arm64: ${{ fromJSON(steps.config.outputs.runners).macos_14_arm64 }}
       runners: ${{ steps.config.outputs.runners }}
       images: ${{ steps.config.outputs.images }}
       image_version: ${{ steps.config.outputs.image_version }}
@@ -197,6 +196,7 @@ jobs:
         shell: bash
         env:
           CHANGED_KEYS: ${{ steps.changed.outputs.changed_keys }}
+          OVERRIDE_JOBS: linux-relassert swift osx
           INPUT_EXCLUDE_ARCHS: ${{ github.event_name == 'workflow_dispatch' && inputs.extension_exclude_archs || '' }}
         run: |
           skip_tests="${{ github.event_name == 'workflow_dispatch' && github.event.inputs.skip_tests || 'false' }}"
@@ -1204,7 +1204,7 @@ jobs:
       duckdb_commit: ${{ needs.prepare.outputs.duckdb_commit }}
       duckdb_version: ${{ needs.prepare.outputs.duckdb_version }}
       is_release_build: ${{ fromJson(needs.prepare.outputs.is_release_build) }}
-      runner_macos_arm64: ${{ needs.prepare.outputs.runner_macos_14_arm64 }}
+      runner_macos_arm64: ${{ needs.prepare.outputs.runner_macos_arm64 }}
       runner_provider: ${{ needs.prepare.outputs.runner_provider }}
 
  windows:
