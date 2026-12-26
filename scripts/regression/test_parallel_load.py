@@ -255,7 +255,7 @@ class TestParallelLoadNative(unittest.TestCase):
                 capture_output=True,
                 check=True,
             )
-            self.assertEqual(result.stdout.splitlines()[-1], "21,882,literal;semicolon")
+            self.assertEqual(result.stdout.splitlines()[-1], f"{import_count},{42 * import_count},literal;semicolon")
 
     def test_python_imports_overlap_and_preserve_all_statements(self):
         self.check_parallel_load(False)
